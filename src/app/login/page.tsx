@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useState, Suspense } from "react";
+import { FormEvent, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { Loader2, LockKeyhole, Mail, Stethoscope, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -27,22 +27,28 @@ function LoginForm() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [unregisteredEmail, setUnregisteredEmail] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [dismissedUnregisteredEmail, setDismissedUnregisteredEmail] = useState<string | null>(null);
 
-  useEffect(() => {
-    const errorParam = searchParams.get("error");
-    const emailParam = searchParams.get("email");
+  // Derive URL-driven state directly from the search params instead of
+  // mirroring it into local state inside an effect.
+  const errorParam = searchParams.get("error");
+  const emailParam = searchParams.get("email");
+  const unregisteredEmail =
+    errorParam === "not_registered" && emailParam && emailParam !== dismissedUnregisteredEmail
+      ? emailParam
+      : null;
+  const urlError =
+    errorParam === "auth_failed"
+      ? "Google sign-in failed. Please try again or use your password."
+      : errorParam === "no_email"
+        ? "Your Google account has no email address attached."
+        : null;
+  const error = formError ?? urlError;
 
-    if (errorParam === "not_registered" && emailParam) {
-      setUnregisteredEmail(emailParam);
-      setError(null);
-    } else if (errorParam === "auth_failed") {
-      setError("Google sign-in failed. Please try again or use your password.");
-    } else if (errorParam === "no_email") {
-      setError("Your Google account has no email address attached.");
-    }
-  }, [searchParams]);
+  function setError(message: string | null) {
+    setFormError(message);
+  }
 
   async function handleGoogleSignIn() {
     setGoogleLoading(true);
@@ -64,7 +70,7 @@ function LoginForm() {
       toast.error(result.error);
     } else {
       toast.success("Request sent to HR. They'll add your email and notify you.");
-      setUnregisteredEmail(null);
+      setDismissedUnregisteredEmail(unregisteredEmail);
     }
   }
 
